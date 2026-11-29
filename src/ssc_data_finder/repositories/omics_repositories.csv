@@ -1,0 +1,59 @@
+Data type,Repository,Role,Notes,Link
+Bulk RNA-seq,GEO,Primary archive,Usual starting point for processed data,https://www.ncbi.nlm.nih.gov/geo/
+Bulk RNA-seq,ArrayExpress,Primary archive,Now part of BioStudies,https://www.ebi.ac.uk/biostudies/arrayexpress
+Bulk RNA-seq,SRA,Primary archive,Raw reads,https://www.ncbi.nlm.nih.gov/sra
+Bulk RNA-seq,ENA,Primary archive,Raw reads,https://www.ebi.ac.uk/ena/browser/home
+Bulk RNA-seq,DDBJ,Primary archive,,https://www.ddbj.nig.ac.jp
+Bulk RNA-seq,GSA,Primary archive,Based in China,https://ngdc.cncb.ac.cn/gsa/
+Bulk RNA-seq,Expression Atlas,Curated portal,,https://www.ebi.ac.uk/gxa/home
+Bulk RNA-seq,GTEx,Curated portal,Normal tissues,https://gtexportal.org
+Bulk RNA-seq,GDC (TCGA),Curated portal,Cancer,https://portal.gdc.cancer.gov
+Bulk RNA-seq,recount3,Curated portal,Uniformly reprocessed data,https://rna.recount.bio
+Single-cell / single-nucleus,GEO,Primary archive,,https://www.ncbi.nlm.nih.gov/geo/
+Single-cell / single-nucleus,ArrayExpress,Primary archive,,https://www.ebi.ac.uk/biostudies/arrayexpress
+Single-cell / single-nucleus,SRA,Primary archive,Raw reads,https://www.ncbi.nlm.nih.gov/sra
+Single-cell / single-nucleus,ENA,Primary archive,Raw reads,https://www.ebi.ac.uk/ena/browser/home
+Single-cell / single-nucleus,CZ CELLxGENE,Curated portal,"Standardized gene, cell, assay and donor metadata",https://cellxgene.cziscience.com
+Single-cell / single-nucleus,Human Cell Atlas,Curated portal,,https://data.humancellatlas.org
+Single-cell / single-nucleus,Single Cell Expression Atlas,Curated portal,,https://www.ebi.ac.uk/gxa/sc/home
+Single-cell / single-nucleus,Broad Single Cell Portal,Curated portal,,https://singlecell.broadinstitute.org/single_cell
+Spatial transcriptomics,GEO,Primary archive,Check that barcode positions and images were deposited,https://www.ncbi.nlm.nih.gov/geo/
+Spatial transcriptomics,ArrayExpress,Primary archive,,https://www.ebi.ac.uk/biostudies/arrayexpress
+Spatial transcriptomics,BioImage Archive,Primary archive,Images,https://www.ebi.ac.uk/bioimage-archive/
+Spatial transcriptomics,EMBL-EBI spatial hub,Curated portal,Points to sequencing and imaging archives,https://www.ebi.ac.uk/spatial-transcriptomics/
+Spatial transcriptomics,STOmicsDB,Curated portal,,https://db.cngb.org/stomics/
+Spatial transcriptomics,CROST,Curated portal,,https://ngdc.cncb.ac.cn/crost
+Spatial transcriptomics,HEST-1k,Curated portal,,https://github.com/mahmoodlab/HEST
+Spatial transcriptomics,10x Genomics datasets,Curated portal,Vendor public datasets,https://www.10xgenomics.com/datasets
+Spatial transcriptomics,Zenodo,General repository,,https://zenodo.org
+Spatial transcriptomics,Figshare,General repository,,https://figshare.com
+Genomes and raw sequencing,SRA,Primary archive,,https://www.ncbi.nlm.nih.gov/sra
+Genomes and raw sequencing,ENA,Primary archive,,https://www.ebi.ac.uk/ena/browser/home
+Genomes and raw sequencing,DDBJ,Primary archive,,https://www.ddbj.nig.ac.jp
+Genomes and raw sequencing,GenBank,Primary archive,,https://www.ncbi.nlm.nih.gov/genbank/
+Human controlled access,dbGaP,Primary archive,Access must be requested,https://www.ncbi.nlm.nih.gov/gap/
+Human controlled access,EGA,Primary archive,Access must be requested,https://ega-archive.org
+Genetic variation and GWAS,dbSNP,Database,,https://www.ncbi.nlm.nih.gov/snp/
+Genetic variation and GWAS,ClinVar,Database,,https://www.ncbi.nlm.nih.gov/clinvar/
+Genetic variation and GWAS,EVA,Primary archive,,https://www.ebi.ac.uk/eva/
+Genetic variation and GWAS,gnomAD,Database,,https://gnomad.broadinstitute.org
+Genetic variation and GWAS,GWAS Catalog,Database,,https://www.ebi.ac.uk/gwas/
+Epigenomics,GEO,Primary archive,"ChIP-seq, ATAC-seq, methylation",https://www.ncbi.nlm.nih.gov/geo/
+Epigenomics,ArrayExpress,Primary archive,"ChIP-seq, ATAC-seq, methylation",https://www.ebi.ac.uk/biostudies/arrayexpress
+Epigenomics,ENCODE,Curated portal,,https://www.encodeproject.org
+Proteomics,PRIDE,Primary archive,ProteomeXchange member,https://www.ebi.ac.uk/pride/archive/
+Proteomics,MassIVE,Primary archive,ProteomeXchange member,https://massive.ucsd.edu
+Proteomics,jPOST,Primary archive,ProteomeXchange member,https://jpostdb.org
+Proteomics,iProX,Primary archive,ProteomeXchange member,https://www.iprox.cn
+Proteomics,PeptideAtlas,Database,ProteomeXchange member,https://peptideatlas.org
+Proteomics,Panorama Public,Primary archive,ProteomeXchange member,https://panoramaweb.org
+Proteomics,ProteomeCentral,Search portal,Search all ProteomeXchange datasets here first,http://proteomecentral.proteomexchange.org
+Metabolomics and lipidomics,MetaboLights,Primary archive,,https://www.ebi.ac.uk/metabolights/
+Metabolomics and lipidomics,Metabolomics Workbench,Primary archive,,https://www.metabolomicsworkbench.org
+Metagenomics,SRA,Primary archive,,https://www.ncbi.nlm.nih.gov/sra
+Metagenomics,ENA,Primary archive,,https://www.ebi.ac.uk/ena/browser/home
+Metagenomics,MGnify,Curated portal,,https://www.ebi.ac.uk/metagenomics
+Cancer multi-omics,GDC,Curated portal,,https://portal.gdc.cancer.gov
+Cancer multi-omics,cBioPortal,Curated portal,,https://www.cbioportal.org
+Cancer multi-omics,CPTAC,Curated portal,,https://proteomics.cancer.gov/programs/cptac
+Cancer multi-omics,HTAN,Curated portal,,https://humantumoratlas.org

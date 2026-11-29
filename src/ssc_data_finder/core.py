@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from difflib import SequenceMatcher
 
-from ssc_data_finder import europepmc, geo, organisms
+from ssc_data_finder import europepmc, geo, organisms, repositories as repositories_mod, techniques as techniques_mod
+
+GEO_MAX_SERIES = 500
 
 # GEO series are often titled after their paper but never get its PMID filled in.
 TITLE_MATCH_THRESHOLD = 0.9
@@ -61,6 +64,7 @@ def cross_reference(
                 "linked_geo_accessions": sorted(linked),
                 "has_known_dataset": bool(linked),
                 "organisms": species,
+                "techniques": techniques_mod.detect(f"{p.title} {p.abstract}"),
             }
         )
     return rows
@@ -75,6 +79,8 @@ def dataset_rows(series: list[geo.GeoSeries], linked_accessions: set[str]) -> li
             "title": s.title,
             "organism": s.organism,
             "organisms": s.organisms,
+            "techniques": s.techniques,
+            "dataset_type": s.dataset_type,
             "n_samples": s.n_samples,
             "pubmed_ids": s.pubmed_ids,
             "paper_in_results": s.accession in linked_accessions,
@@ -83,16 +89,48 @@ def dataset_rows(series: list[geo.GeoSeries], linked_accessions: set[str]) -> li
     ]
 
 
-def search_all(topic: str | None = None, max_results: int = 25, author: str | None = None) -> dict:
-    """Search Europe PMC + GEO and cross-reference both ways.
+def search_all(
+    topic: str | None = None,
+    max_results: int = 25,
+    author: str | None = None,
+    techniques=None,
+    sort: str = "relevance",
+    repositories=None,
+    repository_limit: int = repositories_mod.DEFAULT_LIMIT,
+) -> dict:
+    """Search Europe PMC + GEO and cross-reference both ways; optionally search the other repositories too.
 
-    Returns {"papers": [...], "datasets": [...]}: the papers (see `cross_reference`) and every GEO
-    series found, either by the GEO search itself or because NCBI links it to one of the papers.
+    `techniques`: keys from techniques.TECHNIQUES, e.g. ["scrna", "spatial", "bulk"], to return only
+    papers/datasets using any of them. Default: no restriction, i.e. every paper/dataset on the topic.
+    `sort` orders the papers: relevance (default), newest or cited. `max_results` can exceed 1000.
+
+    `repositories`: "all" or keys of repositories.SOURCES (GEO, ArrayExpress, ENA/SRA, CELLxGENE, PRIDE, ...)
+    to also search them (up to `repository_limit` datasets each); default None = Europe PMC + GEO only.
+
+    Returns {"papers": [...], "datasets": [...], "techniques": [labels searched]}: the papers (see
+    `cross_reference`) and every GEO series found, either by the GEO search itself or because NCBI
+    links it to one of the papers. Each paper/dataset lists the techniques it mentions.
+    With `repositories`, also "repository_datasets" (one row per dataset in any repository, with the paper
+    it was published in), "repository_status" (per repository: found, errors) and "not_searched".
     """
-    papers = europepmc.search_papers(topic, max_results=max_results, author=author)
+    chosen = techniques_mod.resolve(techniques)
+    repo_keys = repositories_mod.resolve(repositories) if repositories is not None else []
+    pool = future = None
+    if repo_keys:
+        # The other repositories run while Europe PMC and GEO are searched; GEO's rows come from below.
+        pool = ThreadPoolExecutor(max_workers=1)
+        others = [k for k in repo_keys if k != "geo"]
+        future = pool.submit(repositories_mod.collect, topic, author, others, repository_limit, link=True)
+    keys = [t.key for t in chosen]
+    papers, total_papers = europepmc.search_papers_with_total(
+        topic, max_results=max_results, author=author, techniques=keys, sort=sort
+    )
     pmids = [p.pmid for p in papers if p.pmid]
 
-    search_uids = geo.search_uids(topic, max_results=max_results, author=author)
+    # A topic has far fewer GEO series than papers, so fetch them all (up to GEO_MAX_SERIES).
+    search_uids, total_datasets = geo.search_uids_with_total(
+        topic, max_results=max(max_results, GEO_MAX_SERIES), author=author, techniques=keys
+    )
     uid_links = geo.linked_uids(pmids)
     series = geo.fetch_series(sorted(set(search_uids) | {u for uids in uid_links.values() for u in uids}))
 
@@ -102,12 +140,42 @@ def search_all(topic: str | None = None, max_results: int = 25, author: str | No
     searched = [series[u] for u in search_uids if u in series]
     rows = cross_reference(papers, searched, pmid_links, all_series=list(series.values()))
     linked = {a for row in rows for a in row["linked_geo_accessions"]}
-    return {"papers": rows, "datasets": dataset_rows(list(series.values()), linked)}
+    result = {
+        "papers": rows,
+        "datasets": dataset_rows(list(series.values()), linked),
+        "techniques": [t.label for t in chosen],  # empty = all techniques
+        "total_papers": total_papers,  # how many match in Europe PMC (papers holds the first max_results)
+        "total_datasets": total_datasets,  # how many GEO series match the search
+    }
+    if future is not None:
+        datasets, status = future.result()
+        pool.shutdown()
+        if "geo" in repo_keys:
+            pmids_of: dict[str, list[str]] = {}
+            for row in rows:
+                for accession in row["linked_geo_accessions"]:
+                    if row["pmid"]:
+                        pmids_of.setdefault(accession, []).append(row["pmid"])
+            geo_datasets = [repositories_mod.geo_dataset(s, pmids_of.get(s.accession, [])) for s in series.values()]
+            status.insert(0, {"key": "geo", "repository": "GEO", "found": len(geo_datasets), "total": total_datasets,
+                              "seconds": None, "error": "", "note": "Shared with the paper search"})
+            datasets = geo_datasets + datasets
+        repo = repositories_mod.finalize(datasets, status, author, repo_keys)
+        result.update(
+            repository_datasets=repo["datasets"], repository_status=repo["status"], not_searched=repo["not_searched"]
+        )
+    return result
 
 
-def run_search(topic: str | None = None, max_results: int = 25, author: str | None = None) -> list[dict]:
+def run_search(
+    topic: str | None = None,
+    max_results: int = 25,
+    author: str | None = None,
+    techniques=None,
+    sort: str = "relevance",
+) -> list[dict]:
     """Search Europe PMC + GEO by `topic` and/or `author`; return the cross-referenced paper rows.
 
     Several authors can be given separated by ";" (matched with OR).
     """
-    return search_all(topic, max_results=max_results, author=author)["papers"]
+    return search_all(topic, max_results=max_results, author=author, techniques=techniques, sort=sort)["papers"]

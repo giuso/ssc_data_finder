@@ -1,7 +1,7 @@
 [project]
 name = "ssc-data-finder"
 version = "0.1.0"
-description = "Find published papers using single-cell RNA-seq and cross-reference them against public datasets (GEO)."
+description = "Find datasets in the omics repositories (GEO, ArrayExpress, ENA/SRA, CELLxGENE, PRIDE, ...) with the papers they were published in, and published papers with their GEO datasets."
 requires-python = ">=3.9"
 dependencies = [
     "requests>=2.31",
@@ -14,6 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 notebook = ["jupyterlab>=4.0", "ipykernel>=6.0"]
 gui = ["streamlit>=1.40", "pyvis>=0.3", "networkx>=3.0", "altair>=5.0"]
+databricks = ["databricks-sdk>=0.20"]
 
 [project.scripts]
 ssc-data-finder = "ssc_data_finder.cli:main"
@@ -25,3 +26,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"ssc_data_finder.repositories" = ["*.csv"]

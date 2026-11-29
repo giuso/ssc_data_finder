@@ -1,24 +1,24 @@
-"""Search Europe PMC for papers using single-cell RNA-seq techniques."""
+"""Search Europe PMC for papers using given experimental techniques (single-cell RNA-seq by default)."""
 from __future__ import annotations
 
 import html
 import re
+import time
 from dataclasses import dataclass, field
 
 import requests
 
-from ssc_data_finder import organisms
+from ssc_data_finder import organisms, techniques as techniques_mod
 from ssc_data_finder.query import quote_topic, split_authors
 
 EUROPEPMC_SEARCH_URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
+PAGE_SIZE = 1000  # Europe PMC's maximum
 
-SCRNA_SEQ_SYNONYMS = [
-    "single-cell RNA sequencing",
-    "single cell RNA sequencing",
-    "single-cell RNA-seq",
-    "scRNA-seq",
-    "single-cell transcriptomics",
-]
+# Result order: key -> Europe PMC `sort` value (None = relevance, Europe PMC's default).
+SORT_ORDERS = {"relevance": None, "newest": "FIRST_PDATE_D desc", "cited": "CITED desc"}
+
+# Kept for backwards compatibility; the phrases now live in techniques.py.
+SCRNA_SEQ_SYNONYMS = list(techniques_mod.TECHNIQUES["scrna"].phrases)
 
 GEO_ACCESSION_RE = re.compile(r"\bGSE\d+\b")
 
@@ -80,8 +80,8 @@ class Paper:
     mesh_organisms: list[str] = field(default_factory=list)  # from MeSH tags; empty if not yet indexed
 
 
-def build_query(topic: str | None = None, author: str | None = None) -> str:
-    synonyms = " OR ".join(f'"{s}"' for s in SCRNA_SEQ_SYNONYMS)
+def build_query(topic: str | None = None, author: str | None = None, techniques=None) -> str:
+    """`techniques`: keys from techniques.TECHNIQUES, OR-ed together; none = any technique (all papers)."""
     clauses = []
     if topic and topic.strip():
         quoted = quote_topic(topic)
@@ -95,7 +95,10 @@ def build_query(topic: str | None = None, author: str | None = None) -> str:
         clauses.append("(" + " OR ".join(f'AUTH:"{a}"' for a in authors) + ")")
     if not clauses:
         raise ValueError("Give a topic, an author, or both.")
-    return " AND ".join(clauses) + f" AND ({synonyms})"
+    technique_clause = techniques_mod.europepmc_clause(techniques)
+    if technique_clause:
+        clauses.append(technique_clause)
+    return " AND ".join(clauses)
 
 
 def normalize_institution(affiliation: str) -> str | None:
@@ -151,17 +154,62 @@ def clean_text(text: str) -> str:
     return re.sub(r"<[^>]+>", "", html.unescape(text or "")).strip()
 
 
-def search_papers(topic: str | None = None, max_results: int = 25, author: str | None = None) -> list[Paper]:
-    """Search Europe PMC for scRNA-seq papers matching `topic` and/or written by `author`."""
-    params = {
-        "query": build_query(topic, author),
-        "format": "json",
-        "resultType": "core",
-        "pageSize": min(max_results, 1000),
-    }
-    response = requests.get(EUROPEPMC_SEARCH_URL, params=params, timeout=30)
-    response.raise_for_status()
-    results = response.json().get("resultList", {}).get("result", [])
+def _get_json(params: dict, retries: int = 2) -> dict:
+    """Europe PMC can take 10-20 s on long phrase queries; allow that and retry once on a timeout."""
+    for attempt in range(retries):
+        try:
+            response = requests.get(EUROPEPMC_SEARCH_URL, params=params, timeout=90)
+            response.raise_for_status()
+            return response.json()
+        except requests.Timeout:
+            if attempt == retries - 1:
+                raise
+            time.sleep(2)
+    raise AssertionError("unreachable")
+
+
+def search_papers(
+    topic: str | None = None,
+    max_results: int = 25,
+    author: str | None = None,
+    techniques=None,
+    sort: str = "relevance",
+) -> list[Paper]:
+    """Search Europe PMC for papers that match `topic` and/or are written by `author`.
+
+    `techniques` restricts to papers using them (default: any). `sort`: relevance, newest or cited.
+    """
+    return search_papers_with_total(topic, max_results, author, techniques, sort)[0]
+
+
+def search_papers_with_total(
+    topic: str | None = None,
+    max_results: int = 25,
+    author: str | None = None,
+    techniques=None,
+    sort: str = "relevance",
+) -> tuple[list[Paper], int]:
+    """Like `search_papers`, also returning how many papers match in total (Europe PMC's hitCount).
+
+    Fetches pages of up to 1000 with Europe PMC's cursor until `max_results` papers are collected.
+    """
+    if sort not in SORT_ORDERS:
+        raise ValueError(f"sort must be one of {', '.join(SORT_ORDERS)}")
+    params = {"query": build_query(topic, author, techniques), "format": "json", "resultType": "core", "cursorMark": "*"}
+    if SORT_ORDERS[sort]:
+        params["sort"] = SORT_ORDERS[sort]
+
+    results, total = [], 0
+    while len(results) < max_results:
+        params["pageSize"] = min(max_results - len(results), PAGE_SIZE)
+        page = _get_json(params)
+        total = int(page.get("hitCount", 0))
+        batch = page.get("resultList", {}).get("result", [])
+        results += batch
+        next_cursor = page.get("nextCursorMark")
+        if not batch or not next_cursor or next_cursor == params["cursorMark"]:
+            break
+        params["cursorMark"] = next_cursor
 
     papers = []
     for r in results[:max_results]:
@@ -181,4 +229,4 @@ def search_papers(topic: str | None = None, max_results: int = 25, author: str |
                 ),
             )
         )
-    return papers
+    return papers, total
